@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>¿Quién Sabe de Redes? — OSI vs TCP/IP</title>
+<style>
+  :root{
+    --bg-deep:#050b24;
+    --bg-mid:#0b1a45;
+    --panel:#0e2158;
+    --wire-blue:#2fb6ff;
+    --gold:#f4c542;
+    --gold-dim:#a9822b;
+    --correct:#2ecc71;
+    --wrong:#ff4d5e;
+    --text:#eaf2ff;
+    --text-dim:#9fb3d9;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(circle at 50% -10%, #142a6e 0%, var(--bg-mid) 45%, var(--bg-deep) 100%);
+    color:var(--text);
+    font-family:'Segoe UI', 'Trebuchet MS', Arial, sans-serif;
+    display:flex;
+    justify-content:center;
+    align-items:flex-start;
+    padding:24px 14px 60px;
+    overflow-x:hidden;
+    -webkit-user-select:none;
+    -moz-user-select:none;
+    user-select:none;
+    -webkit-touch-callout:none;
+  }
+  input, textarea{
+    -webkit-user-select:text;
+    -moz-user-select:text;
+    user-select:text;
+  }
+  /* Oculta todo el contenido si alguien intenta imprimir o exportar a PDF (Ctrl+P) */
+  @media print{
+    body{ display:none !important; }
+  }
+  .privacy-shield{
+    display:none;
+    position:fixed; inset:0; z-index:9999;
+    background:#050b24;
+    color:#f4c542;
+    align-items:center; justify-content:center;
+    text-align:center;
+    font-size:18px;
+    padding:30px;
+  }
+  .privacy-shield.show{ display:flex; }
+
+  .wire-bg{
+    position:fixed; inset:0; z-index:0; pointer-events:none; opacity:0.18;
+  }
+
+  .app{
+    position:relative;
+    z-index:1;
+    width:100%;
+    max-width:1000px;
+  }
+
+  header{
+    text-align:center;
+    margin-bottom:18px;
+  }
+  header h1{
+    font-family:'Trebuchet MS', Arial, sans-serif;
+    font-size:clamp(24px,4vw,40px);
+    letter-spacing:1px;
+    margin:0;
+    background:linear-gradient(180deg,#fff6d8,var(--gold) 55%, var(--gold-dim));
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+    text-shadow:0 2px 18px rgba(244,197,66,0.25);
+  }
+  header p{
+    color:var(--text-dim);
+    margin:6px 0 0;
+    font-size:14px;
+    letter-spacing:0.5px;
+  }
+
+  .layout{
+    display:grid;
+    grid-template-columns: 1fr 220px;
+    gap:18px;
+  }
+  @media (max-width:760px){
+    .layout{grid-template-columns:1fr;}
+    .sidebar{order:-1;}
+  }
+
+  .stage{
+    background:linear-gradient(160deg,var(--panel),#081436 80%);
+    border:1px solid rgba(47,182,255,0.25);
+    border-radius:16px;
+    padding:22px;
+    box-shadow:0 20px 50px rgba(0,0,0,0.45), inset 0 0 40px rgba(47,182,255,0.05);
+    position:relative;
+    min-height:420px;
+    display:flex;
+    flex-direction:column;
+  }
+
+  .status-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:10px;
+    flex-wrap:wrap;
+    gap:8px;
+  }
+  .level-badge{
+    font-size:13px;
+    color:var(--gold);
+    border:1px solid var(--gold-dim);
+    padding:4px 12px;
+    border-radius:999px;
+    background:rgba(244,197,66,0.08);
+    font-weight:600;
+    letter-spacing:0.5px;
+  }
+  .player-badge{
+    font-size:12px;
+    color:var(--text-dim);
+  }
+  .player-badge b{ color:var(--text); }
+  .lifelines{
+    display:flex;
+    gap:10px;
+  }
+  .life-btn{
+    width:46px;height:46px;
+    border-radius:50%;
+    border:2px solid var(--wire-blue);
+    background:radial-gradient(circle at 30% 30%, #123a7a, #071230);
+    color:var(--text);
+    font-weight:700;
+    font-size:13px;
+    cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    transition:transform .15s ease, box-shadow .15s ease, opacity .15s ease;
+  }
+  .life-btn:hover:not(:disabled){
+    transform:translateY(-2px);
+    box-shadow:0 6px 16px rgba(47,182,255,0.4);
+  }
+  .life-btn:disabled{
+    opacity:0.3;
+    cursor:not-allowed;
+    filter:grayscale(1);
+  }
+
+  .timer-wrap{
+    margin-bottom:14px;
+  }
+  .timer-track{
+    width:100%;
+    height:8px;
+    background:rgba(255,255,255,0.08);
+    border-radius:6px;
+    overflow:hidden;
+  }
+  .timer-fill{
+    height:100%;
+    width:100%;
+    background:linear-gradient(90deg,var(--correct),var(--gold) 60%, var(--wrong));
+    transition:width 1s linear;
+  }
+  .timer-label{
+    text-align:right;
+    font-size:12px;
+    color:var(--text-dim);
+    margin-top:4px;
+  }
+  .timer-label.urgent{ color:var(--wrong); font-weight:700; }
+
+  .question-box{
+    background:linear-gradient(180deg,#0d2050,#0a1738);
+    border:1px solid rgba(47,182,255,0.35);
+    border-radius:12px;
+    padding:20px 22px;
+    font-size:clamp(16px,2vw,19px);
+    line-height:1.5;
+    font-weight:600;
+    margin-bottom:20px;
+    min-height:90px;
+    display:flex;
+    align-items:center;
+  }
+
+  .answers{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+    flex:1;
+  }
+  @media (max-width:520px){
+    .answers{grid-template-columns:1fr;}
+  }
+
+  .answer-btn{
+    text-align:left;
+    background:linear-gradient(180deg,#0f2456,#0a1a3f);
+    border:1px solid rgba(47,182,255,0.35);
+    color:var(--text);
+    padding:14px 16px;
+    border-radius:10px;
+    font-size:15px;
+    cursor:pointer;
+    display:flex;
+    gap:10px;
+    align-items:flex-start;
+    transition:transform .12s ease, border-color .12s ease, background .2s ease;
+  }
+  .answer-btn:hover:not(:disabled){
+    border-color:var(--wire-blue);
+    transform:translateX(3px);
+    background:linear-gradient(180deg,#153164,#0d2049);
+  }
+  .answer-btn .letter{
+    font-weight:800;
+    color:var(--gold);
+    min-width:20px;
+  }
+  .answer-btn:disabled{ cursor:default; }
+  .answer-btn.eliminated{
+    opacity:0.15;
+    pointer-events:none;
+  }
+  .answer-btn.correct{
+    background:linear-gradient(180deg,#134e2e,#0c3320) !important;
+    border-color:var(--correct) !important;
+    box-shadow:0 0 18px rgba(46,204,113,0.4);
+  }
+  .answer-btn.wrong{
+    background:linear-gradient(180deg,#5a1620,#3a0d15) !important;
+    border-color:var(--wrong) !important;
+    box-shadow:0 0 18px rgba(255,77,94,0.4);
+  }
+
+  .footer-actions{
+    margin-top:18px;
+    display:flex;
+    justify-content:center;
+  }
+  .primary-btn{
+    background:linear-gradient(180deg,var(--gold),var(--gold-dim));
+    color:#1a1200;
+    border:none;
+    padding:12px 28px;
+    border-radius:999px;
+    font-weight:800;
+    font-size:15px;
+    cursor:pointer;
+    letter-spacing:0.3px;
+    box-shadow:0 8px 20px rgba(244,197,66,0.3);
+    transition:transform .15s ease;
+  }
+  .primary-btn:hover{ transform:translateY(-2px); }
+  .primary-btn:disabled{ opacity:.5; cursor:not-allowed; transform:none; }
+  .ghost-btn{
+    background:transparent;
+    color:var(--text-dim);
+    border:1px solid rgba(255,255,255,0.2);
+    padding:10px 20px;
+    border-radius:999px;
+    cursor:pointer;
+    font-size:13px;
+    margin-left:10px;
+  }
+
+  .sidebar{
+    background:linear-gradient(160deg,var(--panel),#081436 80%);
+    border:1px solid rgba(47,182,255,0.25);
+    border-radius:16px;
+    padding:18px 14px;
+    display:flex;
+    flex-direction:column-reverse;
+    gap:6px;
+    box-shadow:0 20px 50px rgba(0,0,0,0.4);
+    max-height:520px;
+    overflow-y:auto;
+  }
+  .rung{
+    padding:9px 12px;
+    border-radius:8px;
+    font-size:12.5px;
+    font-weight:700;
+    color:var(--text-dim);
+    background:rgba(255,255,255,0.02);
+    display:flex;
+    justify-content:space-between;
+    border:1px solid transparent;
+  }
+  .rung .tag{ color:var(--gold-dim); font-weight:600; font-size:11px; }
+  .rung.active{
+    background:linear-gradient(90deg,rgba(244,197,66,0.22),rgba(244,197,66,0.05));
+    color:var(--gold);
+    border-color:var(--gold-dim);
+  }
+  .rung.done{ color:var(--correct); }
+
+  .overlay{
+    position:fixed; inset:0; background:rgba(2,6,20,0.88);
+    display:flex; align-items:center; justify-content:center;
+    z-index:50; padding:20px;
+  }
+  .overlay.hidden{ display:none; }
+  .modal{
+    background:linear-gradient(160deg,#122a63,#081436);
+    border:1px solid rgba(47,182,255,0.4);
+    border-radius:16px;
+    padding:28px 26px;
+    max-width:440px;
+    width:100%;
+    text-align:center;
+    box-shadow:0 30px 80px rgba(0,0,0,0.6);
+  }
+  .modal h2{
+    margin:0 0 8px;
+    font-size:22px;
+    color:var(--gold);
+  }
+  .modal p{
+    color:var(--text-dim);
+    font-size:14px;
+    margin:0 0 18px;
+    line-height:1.5;
+  }
+  .modal input[type="text"]{
+    width:100%;
+    padding:12px 14px;
+    border-radius:10px;
+    border:1px solid rgba(47,182,255,0.4);
+    background:#081235;
+    color:var(--text);
+    font-size:15px;
+    margin-bottom:16px;
+    outline:none;
+  }
+  .modal input[type="text"]:focus{
+    border-color:var(--gold);
+  }
+
+  .bar-row{
+    display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:13px;
+  }
+  .bar-track{
+    flex:1; height:16px; background:rgba(255,255,255,0.06); border-radius:8px; overflow:hidden;
+  }
+  .bar-fill{
+    height:100%;
+    background:linear-gradient(90deg,var(--wire-blue),#7fd7ff);
+    width:0%;
+    transition:width 1s ease;
+  }
+  .bar-pct{ width:38px; text-align:right; color:var(--text-dim); }
+
+  .badge-final{ font-size:44px; margin-bottom:6px; }
+
+  .score-big{
+    font-size:40px;
+    font-weight:800;
+    color:var(--gold);
+    margin:6px 0 2px;
+  }
+
+  #resultCanvas{
+    display:none;
+  }
+  .result-preview{
+    width:100%;
+    border-radius:12px;
+    margin-bottom:16px;
+    border:1px solid rgba(47,182,255,0.3);
+  }
+  .modal-actions{
+    display:flex;
+    gap:10px;
+    justify-content:center;
+    flex-wrap:wrap;
+  }
+</style>
+</head>
+<body>
+
+<svg class="wire-bg" viewBox="0 0 1000 1000" preserveAspectRatio="none">
+  <g stroke="#2fb6ff" stroke-width="1.2" fill="none">
+    <path d="M0,120 C200,180 300,40 500,100 S800,220 1000,140"/>
+    <path d="M0,420 C220,360 320,520 520,460 S780,340 1000,440"/>
+    <path d="M0,760 C240,700 340,860 540,800 S800,700 1000,780"/>
+  </g>
+  <g fill="#f4c542">
+    <circle cx="120" cy="150" r="3"/>
+    <circle cx="520" cy="100" r="3"/>
+    <circle cx="820" cy="200" r="3"/>
+    <circle cx="220" cy="380" r="3"/>
+    <circle cx="620" cy="480" r="3"/>
+    <circle cx="140" cy="740" r="3"/>
+    <circle cx="640" cy="810" r="3"/>
+  </g>
+</svg>
+
+<div class="app">
+  <header>
+    <h1>¿Quién Sabe de Redes?</h1>
+    <p>Modelo OSI vs. Modelo TCP/IP · 10 preguntas · 20 segundos cada una</p>
+  </header>
+
+  <div class="layout">
+    <div class="stage">
+      <div class="status-row">
+        <div class="level-badge" id="levelBadge">Pregunta 1 de 10</div>
+        <div class="player-badge">Jugador: <b id="playerNameTag">—</b></div>
+        <div class="lifelines">
+          <button class="life-btn" id="fiftyBtn" title="50/50: elimina dos respuestas incorrectas">50:50</button>
+          <button class="life-btn" id="askBtn" title="Preguntar al aula">🎓</button>
+        </div>
+      </div>
+
+      <div class="timer-wrap">
+        <div class="timer-track"><div class="timer-fill" id="timerFill"></div></div>
+        <div class="timer-label" id="timerLabel">20 s</div>
+      </div>
+
+      <div class="question-box" id="questionText">Cargando pregunta...</div>
+
+      <div class="answers" id="answersGrid"></div>
+
+      <div class="footer-actions">
+        <button class="ghost-btn" id="restartBtn">Reiniciar partida</button>
+      </div>
+    </div>
+
+    <div class="sidebar" id="ladder"></div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<canvas id="resultCanvas" width="900" height="620"></canvas>
+
+<div class="privacy-shield" id="privacyShield">
+  <div>
+    🚫<br><br>
+    Las capturas de pantalla y la impresión están deshabilitadas en este juego.<br>
+    Usa el botón "Descargar imagen" al final para guardar tu resultado.
+  </div>
+</div>
+
+<script>
+/* ---------- Banco de 20 preguntas (basado en la presentación OSI vs TCP/IP) ---------- */
+const QUESTION_BANK = [
+  { q: "¿Qué organización desarrolló el Modelo OSI y en qué año?", a: [
+      "ISO, en 1984", "DoD, en 1970", "IEEE, en 1990", "IETF, en 1995"], correct: 0 },
+  { q: "¿Qué caracteriza el enfoque de diseño del Modelo OSI?", a: [
+      "Se creó como marco teórico antes que los protocolos",
+      "Se creó después de implementar los protocolos",
+      "Nació directamente de ARPANET",
+      "No define capas de red"], correct: 0 },
+  { q: "¿En qué contexto se originó el Modelo TCP/IP?", a: [
+      "DoD, década de 1970, a partir de ARPANET",
+      "ISO, en 1984, como marco teórico",
+      "IEEE, en la década de 1990",
+      "W3C, en la década de 2000"], correct: 0 },
+  { q: "El Modelo TCP/IP se diseñó principalmente para...", a: [
+      "Interconectar redes heterogéneas con tolerancia a fallos",
+      "Ser un estándar puramente académico",
+      "Sustituir el correo electrónico",
+      "Definir solo la capa física"], correct: 0 },
+  { q: "¿Cuántas capas tiene el Modelo OSI?", a: [
+      "7 capas", "4 capas", "5 capas", "6 capas"], correct: 0 },
+  { q: "¿Cuál es la capa más alta (7) del Modelo OSI?", a: [
+      "Aplicación", "Presentación", "Sesión", "Transporte"], correct: 0 },
+  { q: "¿Qué función cumple la capa de Presentación (6) en OSI?", a: [
+      "Formato, cifrado y compresión de datos",
+      "Transmisión de bits por el medio físico",
+      "Enrutamiento de paquetes",
+      "Direccionamiento físico (MAC)"], correct: 0 },
+  { q: "¿Qué gestiona la capa de Sesión (5) del Modelo OSI?", a: [
+      "El diálogo y control de la comunicación entre hosts",
+      "El cifrado de los datos",
+      "El direccionamiento lógico IP",
+      "La detección de errores en el medio físico"], correct: 0 },
+  { q: "¿Qué realiza la capa de Transporte (4) en OSI?", a: [
+      "Transmisión confiable punto a punto, segmentación y control de flujo",
+      "Transmisión de bits por cables o señales",
+      "Formato y cifrado de datos",
+      "Direccionamiento físico mediante MAC"], correct: 0 },
+  { q: "¿Qué función corresponde a la capa de Red (3) en OSI?", a: [
+      "Enrutamiento de paquetes y direccionamiento lógico (IP)",
+      "Interfaz directa con el usuario",
+      "Control del diálogo entre hosts",
+      "Transmisión física de bits"], correct: 0 },
+  { q: "¿Qué hace la capa de Enlace de Datos (2) del Modelo OSI?", a: [
+      "Direccionamiento físico (MAC) y detección de errores en el medio",
+      "Enrutamiento de paquetes IP",
+      "Gestión del diálogo entre aplicaciones",
+      "Cifrado y compresión de datos"], correct: 0 },
+  { q: "¿Cuántas capas tiene el Modelo TCP/IP en su versión clásica?", a: [
+      "4 capas", "7 capas", "3 capas", "6 capas"], correct: 0 },
+  { q: "La capa de Aplicación de TCP/IP engloba las funciones de qué capas de OSI?", a: [
+      "Aplicación, Presentación y Sesión (7, 6 y 5)",
+      "Transporte y Red (4 y 3)",
+      "Enlace de Datos y Física (2 y 1)",
+      "Solo la capa de Aplicación (7)"], correct: 0 },
+  { q: "¿Qué capa de OSI equivale a la capa 'Internet' de TCP/IP?", a: [
+      "Capa 3 - Red", "Capa 4 - Transporte", "Capa 2 - Enlace de Datos", "Capa 7 - Aplicación"], correct: 0 },
+  { q: "¿Qué capas de OSI se combinan en 'Acceso a la Red' de TCP/IP?", a: [
+      "Enlace de Datos (2) y Física (1)",
+      "Red (3) y Transporte (4)",
+      "Sesión (5) y Presentación (6)",
+      "Solo la capa de Aplicación (7)"], correct: 0 },
+  { q: "Según el cuadro comparativo, ¿cómo se describe la naturaleza del Modelo OSI?", a: [
+      "Modelo teórico / de referencia",
+      "Modelo práctico / implementado",
+      "Estándar exclusivo de hardware",
+      "Protocolo de enrutamiento"], correct: 0 },
+  { q: "¿Por qué prevaleció TCP/IP como estándar en la industria?", a: [
+      "Porque ya estaba desplegado y era funcional en ARPANET antes de que OSI se estandarizara",
+      "Porque tiene más capas que OSI",
+      "Porque fue creado por ISO",
+      "Porque solo funciona en redes académicas"], correct: 0 },
+  { q: "¿Qué protocolos se ubican en la capa de Transporte de TCP/IP?", a: [
+      "TCP y UDP", "HTTP y FTP", "IP e ICMP", "Ethernet y Wi-Fi"], correct: 0 },
+  { q: "¿Qué protocolos se ubican en la capa de Internet de TCP/IP?", a: [
+      "IP (IPv4/IPv6), ICMP y ARP",
+      "HTTP, HTTPS y DNS",
+      "TCP y UDP",
+      "Ethernet y PPP"], correct: 0 },
+  { q: "Según las conclusiones de la presentación, ¿cómo se relacionan OSI y TCP/IP?", a: [
+      "Son complementarios: OSI facilita entender la teoría y TCP/IP permite implementar redes reales",
+      "Son modelos incompatibles entre sí",
+      "OSI reemplazó por completo a TCP/IP",
+      "TCP/IP no tiene relación con OSI"], correct: 0 }
+];
+
+/* ---------- utilidades ---------- */
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+
+const LETTERS = ["A","B","C","D"];
+const TOTAL_ROUNDS = 10;
+const SECONDS_PER_QUESTION = 20;
+
+let state = {
+  playerName: "",
+  order: [],
+  currentIndex: 0,
+  correctCount: 0,
+  usedFifty: false,
+  usedAsk: false,
+  timeLeft: SECONDS_PER_QUESTION,
+  timerInterval: null,
+  answered: false
+};
+
+/* ---------- pantalla de nombre ---------- */
+function showNamePrompt(){
+  const overlay = document.getElementById("overlay");
+  const modal = document.getElementById("modalContent");
+  overlay.classList.remove("hidden");
+  modal.innerHTML = `
+    <div class="badge-final">📡</div>
+    <h2>¡Bienvenido al reto de Redes!</h2>
+    <p>Ingresa tu nombre para comenzar. Responderás las 10 preguntas del reto sobre el Modelo OSI y TCP/IP, con 20 segundos para cada una. Al final verás cuántas respondiste correctamente.</p>
+    <input type="text" id="nameInput" placeholder="Escribe tu nombre" maxlength="30" autocomplete="off">
+    <button class="primary-btn" id="startBtn">Iniciar juego</button>
+  `;
+  const input = document.getElementById("nameInput");
+  const startBtn = document.getElementById("startBtn");
+  input.focus();
+
+  function tryStart(){
+    const val = input.value.trim();
+    if(!val){
+      input.style.borderColor = "var(--wrong)";
+      input.placeholder = "Por favor escribe tu nombre";
+      return;
+    }
+    state.playerName = val;
+    document.getElementById("playerNameTag").textContent = state.playerName;
+    overlay.classList.add("hidden");
+    buildGame();
+  }
+  startBtn.addEventListener("click", tryStart);
+  input.addEventListener("keydown", (e) => { if(e.key === "Enter") tryStart(); });
+}
+
+function buildGame(){
+  const chosen = shuffle(QUESTION_BANK).slice(0, TOTAL_ROUNDS);
+  state.order = chosen.map(item => {
+    const correctText = item.a[item.correct];
+    const shuffledAnswers = shuffle(item.a);
+    const newCorrectIndex = shuffledAnswers.indexOf(correctText);
+    return { q: item.q, answers: shuffledAnswers, correct: newCorrectIndex };
+  });
+  state.currentIndex = 0;
+  state.correctCount = 0;
+  state.usedFifty = false;
+  state.usedAsk = false;
+  document.getElementById("fiftyBtn").disabled = false;
+  document.getElementById("askBtn").disabled = false;
+  renderLadder();
+  renderQuestion();
+}
+
+function renderLadder(){
+  const ladder = document.getElementById("ladder");
+  ladder.innerHTML = "";
+  for(let i=0;i<TOTAL_ROUNDS;i++){
+    const rung = document.createElement("div");
+    rung.className = "rung";
+    if(i < state.currentIndex) rung.classList.add("done");
+    if(i === state.currentIndex) rung.classList.add("active");
+    rung.innerHTML = `<span>Pregunta ${i+1}</span><span class="tag">${i < state.currentIndex ? "✔" : (i === state.currentIndex ? "en juego" : "")}</span>`;
+    ladder.appendChild(rung);
+  }
+}
+
+function renderQuestion(){
+  state.answered = false;
+  const item = state.order[state.currentIndex];
+  document.getElementById("levelBadge").textContent = `Pregunta ${state.currentIndex+1} de ${TOTAL_ROUNDS}`;
+  document.getElementById("questionText").textContent = item.q;
+
+  const grid = document.getElementById("answersGrid");
+  grid.innerHTML = "";
+  item.answers.forEach((ansText, idx) => {
+    const btn = document.createElement("button");
+    btn.className = "answer-btn";
+    btn.innerHTML = `<span class="letter">${LETTERS[idx]}.</span><span>${ansText}</span>`;
+    btn.addEventListener("click", () => selectAnswer(idx));
+    grid.appendChild(btn);
+  });
+
+  startTimer();
+}
+
+/* ---------- temporizador ---------- */
+function startTimer(){
+  clearInterval(state.timerInterval);
+  state.timeLeft = SECONDS_PER_QUESTION;
+  updateTimerUI();
+  state.timerInterval = setInterval(() => {
+    state.timeLeft--;
+    updateTimerUI();
+    if(state.timeLeft <= 0){
+      clearInterval(state.timerInterval);
+      if(!state.answered){
+        selectAnswer(null); // se acabó el tiempo
+      }
+    }
+  }, 1000);
+}
+
+function pauseTimer(){ clearInterval(state.timerInterval); }
+function resumeTimer(){
+  state.timerInterval = setInterval(() => {
+    state.timeLeft--;
+    updateTimerUI();
+    if(state.timeLeft <= 0){
+      clearInterval(state.timerInterval);
+      if(!state.answered){
+        selectAnswer(null);
+      }
+    }
+  }, 1000);
+}
+
+function updateTimerUI(){
+  const pct = Math.max(0, (state.timeLeft / SECONDS_PER_QUESTION) * 100);
+  const fill = document.getElementById("timerFill");
+  const label = document.getElementById("timerLabel");
+  fill.style.width = pct + "%";
+  label.textContent = Math.max(0,state.timeLeft) + " s";
+  label.classList.toggle("urgent", state.timeLeft <= 3);
+}
+
+function selectAnswer(idx){
+  if(state.answered) return;
+  state.answered = true;
+  clearInterval(state.timerInterval);
+
+  const item = state.order[state.currentIndex];
+  const buttons = document.querySelectorAll(".answer-btn");
+  buttons.forEach(b => b.disabled = true);
+
+  buttons[item.correct].classList.add("correct");
+  const isCorrect = (idx === item.correct);
+  if(idx !== null && !isCorrect){
+    buttons[idx].classList.add("wrong");
+  }
+
+  if(isCorrect) state.correctCount++;
+
+  setTimeout(() => {
+    if(state.currentIndex === TOTAL_ROUNDS - 1){
+      showResult();
+    } else {
+      state.currentIndex++;
+      renderLadder();
+      renderQuestion();
+    }
+  }, 1200);
+}
+
+/* ---------- pantalla final + imagen descargable ---------- */
+function showResult(){
+  const overlay = document.getElementById("overlay");
+  const modal = document.getElementById("modalContent");
+  overlay.classList.remove("hidden");
+
+  const won = state.correctCount === TOTAL_ROUNDS;
+  const dataUrl = drawResultImage(won);
+
+  const scoreLine = won
+    ? `¡Respondiste correctamente las ${TOTAL_ROUNDS} preguntas!`
+    : `Respondiste correctamente ${state.correctCount} de ${TOTAL_ROUNDS} preguntas.`;
+
+  modal.innerHTML = `
+    <div class="badge-final">${won ? "🏆" : "📡"}</div>
+    <h2>${won ? "¡Perfecto, " + state.playerName + "!" : "¡Juego completado, " + state.playerName + "!"}</h2>
+    <p>${scoreLine}</p>
+    <img class="result-preview" src="${dataUrl}" alt="Resultado de ${state.playerName}">
+    <div class="modal-actions">
+      <button class="primary-btn" id="downloadBtn">Descargar imagen</button>
+      <button class="ghost-btn" id="playAgainBtn">Jugar de nuevo</button>
+    </div>
+  `;
+
+  document.getElementById("downloadBtn").addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.href = dataUrl;
+    const safeName = state.playerName.replace(/[^a-zA-Z0-9-_]+/g, "_") || "jugador";
+    a.download = `resultado-quien-sabe-de-redes-${safeName}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  });
+
+  document.getElementById("playAgainBtn").addEventListener("click", () => {
+    overlay.classList.add("hidden");
+    buildGame();
+  });
+}
+
+function drawResultImage(won){
+  const canvas = document.getElementById("resultCanvas");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+
+  // fondo degradado
+  const grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0, "#142a6e");
+  grad.addColorStop(0.5, "#0b1a45");
+  grad.addColorStop(1, "#050b24");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0,0,W,H);
+
+  // líneas decorativas tipo circuito
+  ctx.strokeStyle = "rgba(47,182,255,0.35)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0,90); ctx.bezierCurveTo(200,140,300,20,450,70); ctx.bezierCurveTo(650,120,750,40,W,90);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0,H-70); ctx.bezierCurveTo(220,H-20,320,H-120,470,H-60); ctx.bezierCurveTo(650,H-10,760,H-100,W,H-50);
+  ctx.stroke();
+
+  // puntos dorados
+  ctx.fillStyle = "#f4c542";
+  [[100,100],[420,55],[780,110],[130,H-90],[700,H-40]].forEach(([x,y]) => {
+    ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fill();
+  });
+
+  // borde del panel central
+  const panelX = 60, panelY = 150, panelW = W-120, panelH = 340;
+  ctx.fillStyle = "rgba(8,20,54,0.7)";
+  roundRect(ctx, panelX, panelY, panelW, panelH, 20);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(47,182,255,0.5)";
+  ctx.lineWidth = 1.5;
+  roundRect(ctx, panelX, panelY, panelW, panelH, 20);
+  ctx.stroke();
+
+  // título
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#f4c542";
+  ctx.font = "bold 30px 'Trebuchet MS', Arial, sans-serif";
+  ctx.fillText("¿QUIÉN SABE DE REDES?", W/2, 60);
+  ctx.fillStyle = "#9fb3d9";
+  ctx.font = "15px 'Segoe UI', Arial, sans-serif";
+  ctx.fillText("Modelo OSI vs. Modelo TCP/IP", W/2, 88);
+
+  // emoji resultado
+  ctx.font = "60px sans-serif";
+  ctx.fillText(won ? "🏆" : "📡", W/2, panelY+80);
+
+  // nombre jugador
+  ctx.fillStyle = "#eaf2ff";
+  ctx.font = "bold 26px 'Segoe UI', Arial, sans-serif";
+  ctx.fillText(state.playerName, W/2, panelY+130);
+
+  // estado
+  ctx.fillStyle = won ? "#2ecc71" : "#ff9f43";
+  ctx.font = "bold 20px 'Segoe UI', Arial, sans-serif";
+  ctx.fillText(won ? "¡RETO SUPERADO!" : "JUEGO COMPLETADO", W/2, panelY+165);
+
+  // puntaje grande
+  ctx.fillStyle = "#f4c542";
+  ctx.font = "bold 64px 'Segoe UI', Arial, sans-serif";
+  ctx.fillText(`${state.correctCount} / ${TOTAL_ROUNDS}`, W/2, panelY+245);
+  ctx.fillStyle = "#9fb3d9";
+  ctx.font = "14px 'Segoe UI', Arial, sans-serif";
+  ctx.fillText("preguntas correctas", W/2, panelY+270);
+
+  // detalle progreso
+  ctx.fillStyle = "#eaf2ff";
+  ctx.font = "14px 'Segoe UI', Arial, sans-serif";
+  const detail = won
+    ? "Completó las 10 preguntas sin errores"
+    : `Completó las ${TOTAL_ROUNDS} preguntas del reto`;
+  ctx.fillText(detail, W/2, panelY+305);
+
+  // fecha
+  const dateStr = new Date().toLocaleDateString('es-ES', { year:'numeric', month:'long', day:'numeric' });
+  ctx.fillStyle = "#6f84ad";
+  ctx.font = "12px 'Segoe UI', Arial, sans-serif";
+  ctx.fillText(dateStr, W/2, H-25);
+
+  return canvas.toDataURL("image/png");
+}
+
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+
+/* ---------- Comodín 50/50 ---------- */
+document.getElementById("fiftyBtn").addEventListener("click", () => {
+  if(state.usedFifty || state.answered) return;
+  state.usedFifty = true;
+  document.getElementById("fiftyBtn").disabled = true;
+
+  const item = state.order[state.currentIndex];
+  const buttons = Array.from(document.querySelectorAll(".answer-btn"));
+  const wrongIndices = buttons.map((_,i)=>i).filter(i => i !== item.correct);
+  const toEliminate = shuffle(wrongIndices).slice(0,2);
+  toEliminate.forEach(i => {
+    buttons[i].classList.add("eliminated");
+    buttons[i].disabled = true;
+  });
+});
+
+/* ---------- Comodín Preguntar al aula ---------- */
+document.getElementById("askBtn").addEventListener("click", () => {
+  if(state.usedAsk || state.answered) return;
+  state.usedAsk = true;
+  document.getElementById("askBtn").disabled = true;
+  pauseTimer();
+
+  const item = state.order[state.currentIndex];
+  const activeIndices = Array.from(document.querySelectorAll(".answer-btn"))
+    .map((b,i)=>({i, eliminated:b.classList.contains("eliminated")}))
+    .filter(o => !o.eliminated)
+    .map(o => o.i);
+
+  let votes = {};
+  let remaining = 100;
+  const correctShare = 45 + Math.floor(Math.random()*30);
+  votes[item.correct] = correctShare;
+  remaining -= correctShare;
+  const others = activeIndices.filter(i => i !== item.correct);
+  others.forEach((idx, k) => {
+    if(k === others.length - 1){
+      votes[idx] = remaining;
+    } else {
+      const share = Math.floor(Math.random() * (remaining / (others.length - k)));
+      votes[idx] = share;
+      remaining -= share;
+    }
+  });
+
+  const overlay = document.getElementById("overlay");
+  const modal = document.getElementById("modalContent");
+  let barsHtml = "";
+  activeIndices.forEach(idx => {
+    barsHtml += `
+      <div class="bar-row">
+        <span style="width:16px;color:var(--gold);font-weight:700;">${LETTERS[idx]}</span>
+        <div class="bar-track"><div class="bar-fill" id="bar-${idx}"></div></div>
+        <span class="bar-pct" id="pct-${idx}">0%</span>
+      </div>`;
+  });
+
+  modal.innerHTML = `
+    <h2>🎓 Resultado del aula</h2>
+    <p>El salón votó por su respuesta favorita:</p>
+    ${barsHtml}
+    <button class="primary-btn" id="closeAskBtn" style="margin-top:14px;">Continuar</button>
+  `;
+  overlay.classList.remove("hidden");
+
+  setTimeout(() => {
+    activeIndices.forEach(idx => {
+      const bar = document.getElementById(`bar-${idx}`);
+      const pct = document.getElementById(`pct-${idx}`);
+      if(bar){ bar.style.width = votes[idx] + "%"; }
+      if(pct){ pct.textContent = votes[idx] + "%"; }
+    });
+  }, 100);
+
+  document.getElementById("closeAskBtn").addEventListener("click", () => {
+    overlay.classList.add("hidden");
+    resumeTimer();
+  });
+});
+
+document.getElementById("restartBtn").addEventListener("click", () => {
+  buildGame();
+});
+
+/* ---------- medidas anti-captura (disuasivas, no infalibles) ---------- */
+document.addEventListener("contextmenu", (e) => e.preventDefault());
+
+document.addEventListener("keydown", (e) => {
+  const key = e.key;
+  const blockedCombos =
+    key === "PrintScreen" ||
+    (e.ctrlKey && e.shiftKey && ["s","S","i","I","j","J","c","C"].includes(key)) ||
+    (e.ctrlKey && ["p","P","u","U"].includes(key)) ||
+    key === "F12";
+  if(blockedCombos){
+    e.preventDefault();
+    if(key === "PrintScreen"){
+      flashPrivacyShield();
+    }
+  }
+});
+
+// Al detectar la tecla Impr Pant (soporte limitado por navegador), intenta limpiar el portapapeles
+window.addEventListener("keyup", (e) => {
+  if(e.key === "PrintScreen"){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText("").catch(()=>{});
+    }
+  }
+});
+
+function flashPrivacyShield(){
+  const shield = document.getElementById("privacyShield");
+  shield.classList.add("show");
+  setTimeout(() => shield.classList.remove("show"), 2500);
+}
+
+document.addEventListener("dragstart", (e) => e.preventDefault());
+
+/* ---------- inicio ---------- */
+showNamePrompt();
+</script>
+</body>
+</html>
